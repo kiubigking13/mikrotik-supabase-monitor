@@ -1,0 +1,6 @@
+# Supabase local project configuration.
+# The Dashboard deployment steps are documented in README.md.
+project_id = "mikrotik-supabase-monitor"
+
+[functions.mikrotik-monitor]
+verify_jwt = false

@@ -1,0 +1,112 @@
+[
+  {
+    "path": ".editorconfig",
+    "bytes": 140,
+    "sha256": "6b96801a54b8a066323c487eb24b18327a25f5fbbaae304540fd963616931e6c"
+  },
+  {
+    "path": ".gitattributes",
+    "bytes": 101,
+    "sha256": "f9525a2c84348799202a2315e7aa4b785246ed2ed314fc2f82baf2a3a5255e69"
+  },
+  {
+    "path": ".github/ISSUE_TEMPLATE/bug_report.yml",
+    "bytes": 751,
+    "sha256": "3013623caa1dd1da9820ed6676a0fc5a79473cb66b103793baca87a7c5443918"
+  },
+  {
+    "path": ".github/ISSUE_TEMPLATE/feature_request.yml",
+    "bytes": 411,
+    "sha256": "0c7c31e758f4b7ef213f291a01d2e7da19e66c5d3b31eafd167343bc08343085"
+  },
+  {
+    "path": ".github/PULL_REQUEST_TEMPLATE.md",
+    "bytes": 390,
+    "sha256": "832a2cbf61d369efde2f794827cefbaf4a04a327ac8c68f265731685d5355289"
+  },
+  {
+    "path": ".gitignore",
+    "bytes": 291,
+    "sha256": "8daca709f5120a3f0d05879de4a6f34412deac3f995153be62046e2ead2c6386"
+  },
+  {
+    "path": "CHANGELOG.md",
+    "bytes": 444,
+    "sha256": "89b25574bc0817493d1897b1217d110dbfd060986019596994d80c621c165d9d"
+  },
+  {
+    "path": "CONTRIBUTING.md",
+    "bytes": 755,
+    "sha256": "881efb9821bf54992646d976c29a1150ed00eb93f5e43e3954c6a3cf1eca6d8b"
+  },
+  {
+    "path": "README.en.md",
+    "bytes": 851,
+    "sha256": "b813f7b5707b2405f5091e7ef713c5fb9f697f983d0a6b51c6117eb1b03fec4a"
+  },
+  {
+    "path": "README.md",
+    "bytes": 7505,
+    "sha256": "d4479edcb04a40a29aa2873d63b5b756eb9a6c60fbe9ae27b9f2a5ced9d86ff7"
+  },
+  {
+    "path": "SECURITY.md",
+    "bytes": 1179,
+    "sha256": "4a9d0fab4850fed23d18b4d587c9c1c7b45c95fcf598e8dce87af5a8a25372d9"
+  },
+  {
+    "path": "docs/architecture-fa.md",
+    "bytes": 5537,
+    "sha256": "c431faf05be80c393b65b74f6568e9aad2dab38097446f15aebe8a3befdf6a27"
+  },
+  {
+    "path": "docs/github-upload-fa.md",
+    "bytes": 5123,
+    "sha256": "cc6db5deabbf630965dc77e25c7d1b1052d54c79d52faaf8a854ab48b8ac659a"
+  },
+  {
+    "path": "routeros/device-config.example.txt",
+    "bytes": 233,
+    "sha256": "5c41c9cd2c78c58a540c72cd3aba08bdb9bf70d7de089e68afa2744ff1c32558"
+  },
+  {
+    "path": "routeros/install.rsc",
+    "bytes": 7594,
+    "sha256": "7656e837df865bc9f1af5415d18453c807d24466224b46c39ce389dadcda8773"
+  },
+  {
+    "path": "routeros/uninstall.rsc",
+    "bytes": 704,
+    "sha256": "23804da8d464daab0d2bec7cbf9980d0fd737a125cdb7a2d3a7d2c38017a6427"
+  },
+  {
+    "path": "scripts/generate-token.ps1",
+    "bytes": 351,
+    "sha256": "7f9eaf3fcc9c63ad57e4bfffc7313a4a70e615fd99559bd9b6ab76d9e1e63a16"
+  },
+  {
+    "path": "sql/register-admin.sql",
+    "bytes": 276,
+    "sha256": "4677737a11e9b3fa28d240e0f95a7b90cbfea5f208a8c0c87586c000b0391a8a"
+  },
+  {
+    "path": "sql/verify.sql",
+    "bytes": 916,
+    "sha256": "da8ba2db860bded770c4d761ab760f484436eccd893c3181c3e3cea42d4e50eb"
+  },
+  {
+    "path": "supabase/config.toml",
+    "bytes": 192,
+    "sha256": "1909944222a9c2567dedfe4af674aa79aaea7b1a7e2442e4fc41bf6636f708b9"
+  },
+  {
+    "path": "supabase/functions/mikrotik-monitor/index.ts",
+    "bytes": 6647,
+    "sha256": "c82deeed83b45e39f5cd0f5dc45b3721ea818f2bfb11b7a5c37b47d5e162ff20"
+  },
+  {
+    "path": "supabase/migrations/20261230_000001_initial_monitor.sql",
+    "bytes": 9182,
+    "sha256": "6802ecf381b238c4da77776c49a3ffbb3eafc13bd7125c1f1650c5d161485a36"
+  }
+]

@@ -1,0 +1,5 @@
+# Local configuration checklist. Do not commit real values here.
+SUPABASE_PROJECT_REF=REPLACE_ME
+SUPABASE_PUBLISHABLE_KEY=sb_publishable_REPLACE_ME
+MIKROTIK_DEVICE_TOKEN=REPLACE_ME_WITH_64_CHAR_HEX
+MIKROTIK_DEVICE_NAME=mikrotik-main

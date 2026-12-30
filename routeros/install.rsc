@@ -1,15 +1,22 @@
-# MikroTik Monitor - portable RouterOS 7 installer
-# Target: RouterOS 7.13 or newer (built-in :deserialize and :onerror are required).
-# This file ONLY creates the SBMON scripts and schedulers. It does not alter WAN,
-# firewall, DHCP, NAT, bridge, Wi-Fi, or existing non-SBMON settings.
+# MikroTik Monitor - portable RouterOS 7 installer (corrected)
+# Target: RouterOS 7.13 or newer.
+# Requires RouterOS :deserialize and :onerror support.
 #
-# BEFORE IMPORT: in a text editor, use Replace All for these placeholders:
-#   PROJECT_REF                         -> Supabase project ref (URL only, no https://)
+# SAFETY:
+# - This installer only manages entries named sbmon-*.
+# - It does NOT change WAN, firewall, NAT, DHCP, bridge, Wi-Fi, or VPN settings.
+# - Re-import removes/recreates only this package's exact script/scheduler names.
+# - Do not upload a configured copy containing real credentials to a public repo.
+#
+# BEFORE IMPORT: use Replace All in a text editor:
+#   PROJECT_REF                         -> Supabase project ref (no scheme/domain)
 #   sb_publishable_REPLACE_WITH_KEY    -> Supabase Publishable key
-#   REPLACE_WITH_64_CHAR_HEX_TOKEN     -> same token stored as Supabase Secret
-#   mikrotik-main                      -> exact device_name inserted by 00-bootstrap.sql
+#   REPLACE_WITH_64_CHAR_HEX_TOKEN     -> same value as Supabase Secret
+#   mikrotik-main                      -> exact device_name registered in Supabase
 #
-# Import is repeatable: it removes/recreates ONLY entries named sbmon-*.
+# Supported Heartbeat intervals:
+#   60, 120, 300, 600, 900, 1800 seconds
+#   (1, 2, 5, 10, 15, 30 minutes)
 
 # Remove only this package's previous scheduler entries.
 /system scheduler remove [find where name="sbmon-heartbeat"]
@@ -30,14 +37,21 @@
     :local payload "{\"event_type\":\"heartbeat\",\"device_name\":\"mikrotik-main\"}"
 
     :onerror fetchError in={
-        /tool fetch url=$endpoint http-method=post check-certificate=yes http-header-field=$headers http-data=$payload output=none
-        :log info "SBMON: heartbeat delivered"
+        :local response [/tool fetch url=$endpoint http-method=post check-certificate=yes http-header-field=$headers http-data=$payload as-value output=user]
+        :if (($response->"status") != "finished") do={
+            :error "Heartbeat request did not finish"
+        }
+        :local reply [:deserialize from=json value=($response->"data")]
+        :if (($reply->"ok") != true) do={
+            :error "Supabase did not confirm the heartbeat"
+        }
+        :log info "SBMON: heartbeat confirmed by Supabase"
     } do={
         :log warning ("SBMON: heartbeat failed: " . $fetchError)
     }
 }
 
-# Boot event sender. Retries while Internet/DNS/TLS is not ready after startup.
+# Boot event sender. Retries if Internet/DNS/TLS is not ready after startup.
 /system script add name="sbmon-boot" policy=ftp,read,write,test source={
     :local endpoint "https://PROJECT_REF.supabase.co/functions/v1/mikrotik-monitor"
     :local headers "Content-Type:application/json,apikey:sb_publishable_REPLACE_WITH_KEY,x-device-token:REPLACE_WITH_64_CHAR_HEX_TOKEN"
@@ -47,9 +61,16 @@
     :for attempt from=1 to=6 do={
         :if ($sent = false) do={
             :onerror fetchError in={
-                /tool fetch url=$endpoint http-method=post check-certificate=yes http-header-field=$headers http-data=$payload output=none
+                :local response [/tool fetch url=$endpoint http-method=post check-certificate=yes http-header-field=$headers http-data=$payload as-value output=user]
+                :if (($response->"status") != "finished") do={
+                    :error "Boot request did not finish"
+                }
+                :local reply [:deserialize from=json value=($response->"data")]
+                :if (($reply->"ok") != true) do={
+                    :error "Supabase did not confirm the boot event"
+                }
                 :set sent true
-                :log info "SBMON: boot event delivered"
+                :log info "SBMON: boot event confirmed by Supabase"
             } do={
                 :log warning ("SBMON: boot attempt " . $attempt . " failed: " . $fetchError)
                 :delay 10s
@@ -62,8 +83,8 @@
     }
 }
 
-# Reads heartbeat interval from Supabase, updates the local scheduler,
-# then acknowledges the applied interval back to Supabase.
+# Read heartbeat configuration from Supabase, update the local scheduler,
+# and acknowledge the applied interval back to Supabase.
 /system script add name="sbmon-config-poll" policy=ftp,read,write,test source={
     :local endpoint "https://PROJECT_REF.supabase.co/functions/v1/mikrotik-monitor"
     :local headers "Content-Type:application/json,apikey:sb_publishable_REPLACE_WITH_KEY,x-device-token:REPLACE_WITH_64_CHAR_HEX_TOKEN"
@@ -77,9 +98,27 @@
         }
 
         :local config [:deserialize from=json value=($response->"data")]
-        :local desiredSeconds [:tonum ($config->"heartbeat_interval_seconds")]
-        :local appliedSeconds [:tonum ($config->"applied_heartbeat_interval_seconds")]
+        :if (($config->"ok") != true) do={
+            :error "Supabase returned an unsuccessful config response"
+        }
 
+        # Convert API values safely. applied_* can be JSON null on first run.
+        :local rawDesired ($config->"heartbeat_interval_seconds")
+        :local desiredSeconds [:tonum $rawDesired]
+        :if ([:typeof $desiredSeconds] = "nil") do={
+            :error "Missing or invalid heartbeat_interval_seconds in API response"
+        }
+
+        :local rawApplied ($config->"applied_heartbeat_interval_seconds")
+        :local appliedSeconds -1
+        :if ([:typeof $rawApplied] != "nil") do={
+            :local parsedApplied [:tonum $rawApplied]
+            :if ([:typeof $parsedApplied] != "nil") do={
+                :set appliedSeconds $parsedApplied
+            }
+        }
+
+        # Map only the explicitly supported intervals.
         :local desiredInterval ""
         :if ($desiredSeconds = 60) do={ :set desiredInterval "1m" }
         :if ($desiredSeconds = 120) do={ :set desiredInterval "2m" }
@@ -92,23 +131,43 @@
             :error ("Unsupported heartbeat interval: " . $desiredSeconds)
         }
 
+        # RouterOS scheduler interval is a time value. Convert the API string
+        # to a time value before comparing; avoid string-vs-time comparisons.
+        :local desiredTime [:totime $desiredInterval]
+        :if ([:typeof $desiredTime] = "nil") do={
+            :error ("Could not convert interval to RouterOS time: " . $desiredInterval)
+        }
+
         :local schedulerIds [/system scheduler find where name=$schedulerName]
         :if ([:len $schedulerIds] = 0) do={
             :error "SBMON heartbeat scheduler not found"
         }
+        :if ([:len $schedulerIds] > 1) do={
+            :error "More than one SBMON heartbeat scheduler was found"
+        }
+
         :local schedulerId [:pick $schedulerIds 0]
         :local currentInterval [/system scheduler get $schedulerId interval]
         :local intervalChanged false
 
-        :if ($currentInterval != $desiredInterval) do={
-            /system scheduler set $schedulerId interval=$desiredInterval
+        :if ($currentInterval != $desiredTime) do={
+            /system scheduler set $schedulerId interval=$desiredTime
             :set intervalChanged true
             :log info ("SBMON: heartbeat interval changed to " . $desiredInterval)
         }
 
+        # Acknowledge if the local scheduler changed or Supabase has not yet
+        # recorded this interval as applied (including the initial NULL value).
         :if (($intervalChanged = true) || ($appliedSeconds != $desiredSeconds)) do={
             :local ackPayload ("{\"event_type\":\"config_applied\",\"device_name\":\"mikrotik-main\",\"heartbeat_interval_seconds\":" . $desiredSeconds . "}")
-            /tool fetch url=$endpoint http-method=post check-certificate=yes http-header-field=$headers http-data=$ackPayload output=none
+            :local ackResponse [/tool fetch url=$endpoint http-method=post check-certificate=yes http-header-field=$headers http-data=$ackPayload as-value output=user]
+            :if (($ackResponse->"status") != "finished") do={
+                :error "Supabase config acknowledgement did not finish"
+            }
+            :local ackReply [:deserialize from=json value=($ackResponse->"data")]
+            :if (($ackReply->"ok") != true) do={
+                :error "Supabase did not confirm the applied interval"
+            }
             :log info ("SBMON: interval acknowledged: " . $desiredInterval)
         }
 
@@ -118,26 +177,34 @@
     }
 }
 
-
-# Safe connectivity test. It authenticates and checks the database but changes no status/history.
-/system script add name="sbmon-test" policy=ftp,read,write,test source={
+# Safe connectivity test. It authenticates and checks the database but changes
+# no router status or event history.
+/system script add name="sbmon-test" policy=ftp,read,test source={
     :local endpoint "https://PROJECT_REF.supabase.co/functions/v1/mikrotik-monitor"
     :local headers "Content-Type:application/json,apikey:sb_publishable_REPLACE_WITH_KEY,x-device-token:REPLACE_WITH_64_CHAR_HEX_TOKEN"
     :local payload "{\"event_type\":\"test\",\"device_name\":\"mikrotik-main\"}"
 
     :onerror fetchError in={
-        /tool fetch url=$endpoint http-method=post check-certificate=yes http-header-field=$headers http-data=$payload output=user
-        :log info "SBMON: Supabase connectivity test completed"
+        :local response [/tool fetch url=$endpoint http-method=post check-certificate=yes http-header-field=$headers http-data=$payload as-value output=user]
+        :if (($response->"status") != "finished") do={
+            :error "Test request did not finish"
+        }
+        :local reply [:deserialize from=json value=($response->"data")]
+        :if (($reply->"ok") != true) do={
+            :error "Supabase test was not successful"
+        }
+        :put ($response->"data")
+        :log info "SBMON: Supabase connectivity test passed"
     } do={
         :log warning ("SBMON: test failed: " . $fetchError)
     }
 }
 
-# Schedulers. Heartbeat starts at one minute; the first config poll applies
-# the interval already stored in the Supabase row (default: 60 seconds).
-/system scheduler add name="sbmon-heartbeat" interval=1m on-event="sbmon-heartbeat" policy=ftp,read,write,test
+# Schedulers. The heartbeat starts after startup at the configured interval.
+# The startup config poll applies the interval stored in Supabase immediately.
+/system scheduler add name="sbmon-heartbeat" start-time=startup interval=1m on-event="sbmon-heartbeat" policy=ftp,read,write,test
 /system scheduler add name="sbmon-boot-startup" start-time=startup interval=0s on-event="sbmon-boot" policy=ftp,read,write,test
 /system scheduler add name="sbmon-config-startup" start-time=startup interval=0s on-event="sbmon-config-poll" policy=ftp,read,write,test
-/system scheduler add name="sbmon-config-every-minute" interval=1m on-event="sbmon-config-poll" policy=ftp,read,write,test
+/system scheduler add name="sbmon-config-every-minute" start-time=startup interval=1m on-event="sbmon-config-poll" policy=ftp,read,write,test
 
 :log info "SBMON: portable MikroTik Monitor installed. Check logs for first connection."
